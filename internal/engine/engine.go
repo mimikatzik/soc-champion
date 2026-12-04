@@ -136,10 +136,10 @@ func (e Engine) Analyze(f Features) Result {
 	r.NeedsReview = conf < e.ConfThreshold
 	if r.NeedsReview {
 		r.Conflicts = append(r.Conflicts, fmt.Sprintf(
-			"признаки дали противоречивый сигнал: «%s» (%.0f%%) против «%s» (%.0f%%)",
+			"conflicting signals: '%s' (%.0f%%) vs '%s' (%.0f%%)",
 			ranked[0].k, ranked[0].v*100, ranked[1].k, ranked[1].v*100))
 		if f.Type == model.TypeLoginFailed && f.Failed < 8 {
-			r.Conflicts = append(r.Conflicts, fmt.Sprintf("мало неудачных попыток за окно (%d) для уверенного вердикта", f.Failed))
+			r.Conflicts = append(r.Conflicts, fmt.Sprintf("too few failed attempts in the window (%d) for a confident verdict", f.Failed))
 		}
 	}
 
@@ -149,32 +149,32 @@ func (e Engine) Analyze(f Features) Result {
 	add := func(name string, pts float64) {
 		r.Factors = append(r.Factors, model.Factor{Name: name, Points: round1(pts)})
 	}
-	add("Тип угрозы (класс события)", 40*sev)
-	add("Критичность учётной записи/актива", 25*f.Crit*threat)
-	add("Репутация IP", 15*f.Rep*threat)
-	add("Интенсивность активности", 15*intensity*threat)
-	add("Уверенность модели", 5*conf*sev)
+	add("Threat classification", 40*sev)
+	add("Account criticality", 25*f.Crit*threat)
+	add("IP reputation", 15*f.Rep*threat)
+	add("Activity intensity", 15*intensity*threat)
+	add("Model confidence", 5*conf*sev)
 
 	if class == model.ClassSuspiciousLogin && f.Failed >= 5 {
-		add("Правило: успешный вход после серии неудачных", 15)
-		r.Reasons = append(r.Reasons, fmt.Sprintf("успешный вход после %d неудачных попыток за окно — возможна компрометация учётной записи", f.Failed))
+		add("Successful login after failures rule", 15)
+		r.Reasons = append(r.Reasons, fmt.Sprintf("successful login after %d failed attempts in the window - possible account compromise", f.Failed))
 	}
 	if (class == model.ClassBruteForce || class == model.ClassSuspiciousLogin) && f.Crit >= 0.9 {
-		add("Правило: привилегированная учётная запись", 10)
-		r.Reasons = append(r.Reasons, fmt.Sprintf("целевая учётная запись привилегированная (критичность %.0f%%)", f.Crit*100))
+		add("Privileged account rule", 10)
+		r.Reasons = append(r.Reasons, fmt.Sprintf("Target account is privileged (criticality: %.0f%%)", f.Crit*100))
 	}
 	if class != model.ClassNormal && f.KnownIP {
-		add("Снижение: IP ранее успешно входил в эту учётную запись", -8)
-		r.Reasons = append(r.Reasons, "с этого IP уже были успешные входы — приоритет снижен на 8 баллов")
+		add("Known IP reduction", -8)
+		r.Reasons = append(r.Reasons, "this IP has prior successful logins - priority reduced by 8 points")
 	}
 	if class != model.ClassNormal && f.Rep >= 0.7 {
-		r.Reasons = append(r.Reasons, fmt.Sprintf("IP имеет плохую репутацию (%.0f%%)", f.Rep*100))
+		r.Reasons = append(r.Reasons, fmt.Sprintf("Source IP has poor reputation (%.0f%%)", f.Rep*100))
 	}
 	if class == model.ClassBruteForce && f.Failed >= 10 {
-		r.Reasons = append(r.Reasons, fmt.Sprintf("высокая интенсивность: %d неудачных попыток за окно", f.Failed))
+		r.Reasons = append(r.Reasons, fmt.Sprintf("High activity intensity: %d failed login attempts", f.Failed))
 	}
 	if class == model.ClassNetworkScan && f.Ports >= 20 {
-		r.Reasons = append(r.Reasons, fmt.Sprintf("просканировано портов: %d", f.Ports))
+		r.Reasons = append(r.Reasons, fmt.Sprintf("Ports scanned: %d", f.Ports))
 	}
 
 	pos := 0.0

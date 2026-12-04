@@ -71,7 +71,7 @@ func TestFullFlow(t *testing.T) {
 	_, body = post(t, s.URL+"/events", `{"type":"login_failed","username":"x","src_ip":"1.2.3.4","failed_count":10,"simulate_context_down":true}`)
 	var ev2 model.Event
 	_ = json.Unmarshal(body, &ev2)
-	if len(ev2.Missing) == 0 || !strings.Contains(ev2.Explanation, "контекст не проверен") {
+	if len(ev2.Missing) == 0 || !strings.Contains(ev2.Explanation, "context not verified") {
 		t.Fatalf("A4: нет пометки о непроверенном контексте: %+v", ev2)
 	}
 

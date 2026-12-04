@@ -82,7 +82,7 @@ func (p *Pipeline) Process(in model.EventInput) (model.Event, error) {
 	}
 	if err != nil {
 		c = ctxstore.Context{Criticality: 0.5, Reputation: 0.5, KnownIP: false}
-		missing = append(missing, "контекст не проверен (критичность учётной записи, репутация IP, история входов): использованы значения по умолчанию")
+		missing = append(missing, "context not verified (account criticality, IP reputation, login history): default values used")
 	}
 
 	f := engine.Features{
@@ -111,16 +111,38 @@ func (p *Pipeline) Process(in model.EventInput) (model.Event, error) {
 	if ev.Missing == nil {
 		ev.Missing = []string{}
 	}
+	total := 0.0
+	for _, f := range ev.Factors {
+		total += f.Points
+	}
+	summary := fmt.Sprintf("Detected: %s.", ev.Class)
+	if ev.NeedsReview {
+		summary = fmt.Sprintf("Preliminary result: %s. Manual review is required.", ev.Class)
+	} else if ev.Level == model.LevelCritical || ev.Level == model.LevelHigh {
+		summary += " ACTION REQUIRED: investigate the event immediately."
+	}
 	ev.Explanation = p.Explainer.Render(explain.Data{
+		Time:         ev.EventTime.In(time.FixedZone("UTC+3", 3*3600)).Format("2006-01-02 15:04:05") + " UTC+3",
+		Source:       ev.Source,
+		Status:       ev.Status,
+		Username:     ev.Username,
+		SrcIP:        ev.SrcIP,
+		DstHost:      ev.DstHost,
+		Type:         ev.Type,
+		Failed:       ev.FailedCount,
+		Ports:        ev.PortsScanned,
 		Class:        ev.Class,
-		ConfPct:      fmt.Sprintf("%.0f", ev.Confidence*100),
-		Score:        ev.Score,
+		ConfPct:      fmt.Sprintf("%.1f", ev.Confidence*100),
 		Level:        ev.Level,
+		Score:        ev.Score,
 		NeedsReview:  ev.NeedsReview,
 		ThresholdPct: fmt.Sprintf("%.0f", p.Engine.ConfThreshold*100),
 		Factors:      ev.Factors,
+		Total:        total,
 		Reasons:      ev.Reasons,
 		Gaps:         ev.Missing,
+		Actions:      explain.Actions(ev.Class),
+		Summary:      summary,
 	})
 	return ev, nil
 }
